@@ -14,10 +14,9 @@ Admins create, edit and delete events, with an image upload for each.
    It creates the `eventhub` database, its tables and some sample data.
 4. Open http://localhost/eventhub/
 
-XAMPP notes: the `pdo_mysql` and `fileinfo` PHP extensions must be enabled (they are by default in XAMPP).
 On Linux or macOS, make `uploads/` writable by the web server (`chmod 777 uploads`).
 
-The database login is in `includes/config.php`. It defaults to the XAMPP account (`root` with no password).
+The database login is at the top of `includes/db.php`. It defaults to the XAMPP account (`root` with no password).
 
 ## Run it with Docker (alternative)
 
@@ -38,61 +37,72 @@ docker/stop.sh --reset   # stop and wipe the database (reloaded from schema.sql 
 
 You can also create a new user account on the **Sign up** page.
 
-## Folder structure
+## How the code is organised
+
+Every page is in the main `eventhub/` folder. Each page starts with `require_once 'includes/auth.php';`,
+which starts the session, connects to the database (`$pdo`) and loads the helper functions.
 
 ```
 eventhub/
-├── index.php            Home: welcome audio + live event search
-├── event.php            Event details + booking form
-├── my_bookings.php      User's bookings (update / cancel)
+├── index.php            Home: welcome audio + event list with live search
+├── event.php            One event + booking form
+├── my_bookings.php      The user's bookings (update / cancel buttons)
 ├── register.php         Sign up
-├── login.php / logout.php
-├── admin/
-│   ├── index.php        List all events (admin)
-│   ├── event_form.php   Create + edit event, image upload
-│   └── event_delete.php Delete event
-├── api/                 JSON endpoints called by JavaScript fetch()
-│   ├── events.php       Search events
-│   ├── book.php         Create booking
-│   ├── booking_update.php
-│   └── booking_delete.php
+├── login.php            Log in
+├── logout.php           Log out
+├── admin.php            Admin: list of all events
+├── event_form.php       Admin: add or edit an event (with image upload)
+├── delete_event.php     Admin: delete an event
+│
+│   Files that JavaScript calls with fetch() (they answer with JSON):
+├── search_events.php    Search events
+├── book.php             Book seats
+├── update_booking.php   Change seats
+├── delete_booking.php   Cancel a booking
+│
 ├── includes/
-│   ├── config.php       Settings (database, timeout, uploads)
-│   ├── db.php           PDO connection
-│   ├── auth.php         Sessions, timeout, login checks
-│   ├── functions.php    e() = htmlspecialchars, CSRF, validation regexes
-│   └── header.php / footer.php
-├── css/style.css        Our own stylesheet
+│   ├── auth.php         Session, 15-minute timeout, login checks
+│   ├── db.php           Database connection (PDO)
+│   ├── functions.php    Helpers: e() = htmlspecialchars, messages, regexes
+│   ├── header.php       Top of every page (menu)
+│   └── footer.php       Bottom of every page (loads the JS)
+├── css/style.css        Our stylesheet
 ├── js/
-│   ├── validation.js    Regex form validation (all forms)
-│   ├── events.js        Live search (fetch)
-│   ├── booking.js       Book without page reload (fetch)
-│   ├── bookings.js      Update/cancel without page reload (fetch)
-│   └── admin.js         Delete confirmation
-├── assets/media/welcome.wav
-├── uploads/             Event images (PHP execution blocked by .htaccess)
-└── sql/schema.sql       Tables + sample data
+│   ├── validation.js    Regex checks for every form with class="validate"
+│   ├── events.js        Live search on the home page
+│   ├── booking.js       Booking without reloading the page
+│   └── bookings.js      Update / cancel without reloading the page
+├── assets/media/welcome.wav   Audio for the home page
+├── uploads/             Uploaded event images
+└── sql/schema.sql       Database tables + sample data
 ```
+
+## CRUD at a glance
+
+| | Events (admin) | Bookings (user) |
+|---|---|---|
+| **Create** | `event_form.php` (INSERT) | `book.php` (INSERT) |
+| **Read**   | `index.php`, `search_events.php`, `event.php`, `admin.php` (SELECT) | `my_bookings.php` (SELECT) |
+| **Update** | `event_form.php?id=…` (UPDATE) | `update_booking.php` (UPDATE) |
+| **Delete** | `delete_event.php` (DELETE) | `delete_booking.php` (DELETE) |
 
 ## Where each requirement is met
 
 | Requirement | Where |
 |---|---|
-| Valid HTML5 structure | `includes/header.php` (doctype, `header`, `nav`, `main`, `footer`), `article`, `section`, `figure`, `time` |
-| User-friendly forms | Sign up, log in, booking and event forms, each with labels, hints and inline error messages |
+| Valid HTML5 | `includes/header.php` (doctype, `header`, `nav`, `main`, `footer`), plus `section`, `article` and `figure` |
+| User-friendly forms | Sign up, log in, booking and event forms, with labels and error messages under each field |
 | HTML5 multimedia | `<audio controls>` on the home page (`index.php`) |
-| External CSS | `css/style.css` (responsive, with no inline styles) |
-| Async JS + DOM | `js/events.js` (live search), `js/booking.js` (booking), `js/bookings.js` (update and cancel) |
-| JS regex validation | `js/validation.js`. Every `form[data-validate]` is checked before it is submitted. |
-| PHP: database, uploads, validation | All pages. Uploads are in `admin/event_form.php` (size limit, real file type checked with `finfo`, random file name). |
-| Full CRUD with PDO | **Events:** create/update `admin/event_form.php`, read `index.php` and `api/events.php`, delete `admin/event_delete.php`. **Bookings:** `api/book.php`, `my_bookings.php`, `api/booking_update.php`, `api/booking_delete.php` |
-| Prepared statements | Every query that uses input goes through `db()->prepare()` and `execute([...])` |
-| `htmlspecialchars()` | The `e()` helper in `includes/functions.php` escapes all output. The API escapes text before sending JSON. |
-| Bonus: authentication | `password_hash()`/`password_verify()`, `session_regenerate_id()` on login, a 15-minute inactivity timeout in `includes/auth.php`, and logout |
+| External CSS | `css/style.css` |
+| Async JS + DOM | `js/events.js`, `js/booking.js` and `js/bookings.js` use `fetch()` and change the page without reloading |
+| JS regex validation | `js/validation.js`: the `rules` object holds one regular expression per field type |
+| PHP: database, uploads, validation | Uploads are in `event_form.php` (type, size, `getimagesize()`, random file name). Every form is checked again in PHP. |
+| Full CRUD with PDO | See the table above |
+| Prepared statements | Every query with user input uses `$pdo->prepare(...)` and `->execute([...])` |
+| `htmlspecialchars()` | The `e()` function in `includes/functions.php` is used on everything printed. `search_events.php` escapes text before sending it to JavaScript. |
+| Bonus: login system | `password_hash()` and `password_verify()`, a 15-minute timeout in `includes/auth.php`, and logout |
 
-Extra security: CSRF tokens on every POST, users can only change their own bookings,
-admin pages check the role, and the session cookie is HttpOnly.
+Users can only change their own bookings (every query also checks `user_id`), and admin pages check the role.
 
-**Note on sanitizing:** input is validated (regexes and length checks) when it arrives and stored as typed.
-It is escaped with `htmlspecialchars()` when it is printed. Escaping only at output means text such as `Tom & Jerry`
-is never double-escaped into `Tom &amp;amp; Jerry`.
+**About sanitizing:** input is checked when it arrives and saved as typed, then escaped with
+`htmlspecialchars()` when it is printed. That way text like `Tom & Jerry` never turns into `Tom &amp;amp; Jerry`.
