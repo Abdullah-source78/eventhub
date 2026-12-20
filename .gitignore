@@ -1,0 +1,10 @@
+# Course handout (not ours to publish)
+Term Project.pdf
+# Uploaded event images (keep the folder and its protection rules)
+eventhub/uploads/*
+!eventhub/uploads/.htaccess
+!eventhub/uploads/.gitkeep
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
