@@ -1,63 +1,56 @@
-// My Bookings page: Update and Cancel buttons call the PHP API with fetch()
-// and change the table in place (no page reload).
+// My Bookings page: the Update and Cancel buttons talk to PHP with fetch()
+// and change the table without reloading the page.
 
-const table = document.getElementById('bookings-table');
-const message = document.getElementById('bookings-msg');
-const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+const messageBox = document.getElementById('bookings-msg');
 
-function showMessage(text, ok) {
-    message.className = ok ? 'alert alert-success' : 'alert alert-error';
-    message.textContent = text;
-}
-
-// POST some fields to an API file and return the JSON answer.
-async function postTo(url, fields) {
-    const body = new FormData();
-    for (const key in fields) {
-        body.append(key, fields[key]);
+function showMessage(data) {
+    if (data.ok) {
+        messageBox.className = 'alert alert-success';
+        messageBox.textContent = data.message;
+    } else {
+        messageBox.className = 'alert alert-error';
+        messageBox.textContent = data.error;
     }
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'X-CSRF-Token': csrfToken },
-        body: body
-    });
-    return response.json();
 }
 
-if (table) {
-    // One click listener for the whole table ("event delegation").
-    table.addEventListener('click', async function (event) {
-        const button = event.target.closest('button');
-        if (!button) return;
+// Update buttons: send the new number of seats to update_booking.php.
+document.querySelectorAll('.update-btn').forEach(function (button) {
+    button.addEventListener('click', function () {
+        const id = button.dataset.id;
+        const seats = document.getElementById('seats-' + id).value;
 
-        const row = button.closest('tr');
-        const id = row.dataset.id;
+        const formData = new FormData();
+        formData.append('id', id);
+        formData.append('seats', seats);
 
-        try {
-            if (button.classList.contains('js-update')) {
-                const seats = row.querySelector('.seats-input').value;
-                if (!/^\d{1,2}$/.test(seats) || seats < 1 || seats > 10) {
-                    showMessage('Choose between 1 and 10 seats.', false);
-                    return;
-                }
-                const data = await postTo('api/booking_update.php', { id: id, seats: seats });
-                showMessage(data.ok ? data.message : data.error, data.ok);
-            }
+        fetch('update_booking.php', { method: 'POST', body: formData })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(showMessage);
+    });
+});
 
-            if (button.classList.contains('js-cancel')) {
-                if (!confirm('Cancel this booking?')) return;
-                const data = await postTo('api/booking_delete.php', { id: id });
-                showMessage(data.ok ? data.message : data.error, data.ok);
-                if (data.ok) {
-                    row.remove();
-                    if (table.querySelectorAll('tbody tr').length === 0) {
-                        table.closest('.table-wrap').outerHTML =
-                            '<p class="muted">You have no bookings left. <a href="index.php">Browse events</a>.</p>';
-                    }
-                }
-            }
-        } catch (error) {
-            showMessage('Network error. Please try again.', false);
+// Cancel buttons: ask first, then delete with delete_booking.php.
+document.querySelectorAll('.cancel-btn').forEach(function (button) {
+    button.addEventListener('click', function () {
+        if (!confirm('Cancel this booking?')) {
+            return;
         }
+        const id = button.dataset.id;
+
+        const formData = new FormData();
+        formData.append('id', id);
+
+        fetch('delete_booking.php', { method: 'POST', body: formData })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(function (data) {
+                showMessage(data);
+                if (data.ok) {
+                    document.getElementById('booking-' + id).remove(); // remove the table row
+                }
+            });
     });
-}
+});

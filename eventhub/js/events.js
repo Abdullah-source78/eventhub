@@ -1,62 +1,67 @@
-// Home page: loads event cards from api/events.php with fetch() and
-// re-loads them while the user types in the search box (no page reload).
+// Home page: gets the events from search_events.php with fetch()
+// and shows them as cards. Searching updates the list without reloading the page.
 
-const grid      = document.getElementById('events-grid');
-const statusBox = document.getElementById('events-status');
-const search    = document.getElementById('search');
-const category  = document.getElementById('category');
+const grid = document.getElementById('events-grid');
+const statusText = document.getElementById('events-status');
+const searchBox = document.getElementById('search');
+const categoryBox = document.getElementById('category');
 
-// Build the HTML for one event card.
-// The text values were already escaped with htmlspecialchars() in PHP.
-function eventCard(ev) {
-    const image = ev.image
-        ? '<img src="' + ev.image + '" alt="" loading="lazy">'
-        : '<div class="placeholder-img">' + ev.category + '</div>';
-    const seats = ev.seats_left > 0
-        ? '<span class="seats">' + ev.seats_left + ' seats left</span>'
-        : '<span class="seats sold-out">Sold out</span>';
+// Make the HTML for one event card.
+// (The text was already made safe with htmlspecialchars() in PHP.)
+function makeCard(event) {
+    let picture = '<div class="placeholder-img">' + event.category + '</div>';
+    if (event.image !== '') {
+        picture = '<img src="' + event.image + '" alt="">';
+    }
+
+    let seats = '<span class="seats">' + event.seats_left + ' seats left</span>';
+    if (event.seats_left <= 0) {
+        seats = '<span class="seats sold-out">Sold out</span>';
+    }
 
     return '<article class="card">' +
-        '<a href="event.php?id=' + ev.id + '" class="card-link">' +
-            '<div class="card-media">' + image + '</div>' +
-            '<div class="card-body">' +
-                '<span class="tag">' + ev.category + '</span>' +
-                '<h3>' + ev.title + '</h3>' +
-                '<p class="muted">' + ev.date + '</p>' +
-                '<p class="muted">' + ev.venue + '</p>' +
-                '<p class="card-foot"><strong>' + ev.price + '</strong>' + seats + '</p>' +
-            '</div>' +
-        '</a>' +
-    '</article>';
+               '<a class="card-link" href="event.php?id=' + event.id + '">' +
+                   '<div class="card-media">' + picture + '</div>' +
+                   '<div class="card-body">' +
+                       '<span class="tag">' + event.category + '</span>' +
+                       '<h3>' + event.title + '</h3>' +
+                       '<p class="muted">' + event.date + '</p>' +
+                       '<p class="muted">' + event.venue + '</p>' +
+                       '<p class="card-foot"><strong>' + event.price + '</strong>' + seats + '</p>' +
+                   '</div>' +
+               '</a>' +
+           '</article>';
 }
 
-async function loadEvents() {
-    const params = new URLSearchParams({ q: search.value, category: category.value });
-    statusBox.textContent = 'Loading events...';
+// Ask the server for events and put them on the page.
+function loadEvents() {
+    const url = 'search_events.php?search=' + encodeURIComponent(searchBox.value) +
+                '&category=' + encodeURIComponent(categoryBox.value);
 
-    try {
-        const response = await fetch('api/events.php?' + params.toString());
-        const data = await response.json();
-
-        grid.innerHTML = data.events.map(eventCard).join('');
-        statusBox.textContent = data.events.length === 0
-            ? 'No events match your search.'
-            : data.events.length + ' event(s) found.';
-    } catch (error) {
-        statusBox.textContent = 'Could not load events. Please try again.';
-    }
+    fetch(url)
+        .then(function (response) {
+            return response.json();
+        })
+        .then(function (events) {
+            let html = '';
+            events.forEach(function (event) {
+                html += makeCard(event);
+            });
+            grid.innerHTML = html;
+            statusText.textContent = events.length + ' event(s) found.';
+        })
+        .catch(function () {
+            statusText.textContent = 'Could not load events.';
+        });
 }
 
-// Wait until the user stops typing for 300 ms before searching.
-let timer = null;
-search.addEventListener('input', function () {
-    clearTimeout(timer);
-    timer = setTimeout(loadEvents, 300);
-});
-category.addEventListener('change', loadEvents);
+// Search while typing, and when the category changes.
+searchBox.addEventListener('input', loadEvents);
+categoryBox.addEventListener('change', loadEvents);
+
+// Pressing Enter in the search box should not reload the page.
 document.getElementById('filter-form').addEventListener('submit', function (event) {
     event.preventDefault();
-    loadEvents();
 });
 
-loadEvents();
+loadEvents(); // first load

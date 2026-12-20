@@ -1,44 +1,34 @@
-// Event page: sends the booking form with fetch() and updates the page
-// (seats left + message) without reloading. validation.js runs first.
+// Event page: sends the booking form to book.php with fetch()
+// and shows the answer without reloading the page.
 
 const bookingForm = document.getElementById('booking-form');
 
+// The form only exists when the user is logged in and seats are left.
 if (bookingForm) {
-    const csrf = document.querySelector('meta[name="csrf-token"]').content;
-    const result = document.getElementById('booking-result');
-    const seatsLeft = document.getElementById('seats-left');
+    bookingForm.addEventListener('submit', function (event) {
+        event.preventDefault(); // we send the form ourselves
 
-    bookingForm.addEventListener('submit', async function (event) {
-        event.preventDefault(); // we send it ourselves with fetch()
-
-        const button = bookingForm.querySelector('button[type="submit"]');
-        button.disabled = true;
-        result.className = '';
-        result.textContent = 'Booking...';
-
-        try {
-            const response = await fetch(bookingForm.action, {
-                method: 'POST',
-                headers: { 'X-CSRF-Token': csrf },
-                body: new FormData(bookingForm)
-            });
-            const data = await response.json();
-
-            if (data.ok) {
-                result.className = 'alert alert-success';
-                result.textContent = data.message;
-                seatsLeft.textContent = data.seats_left;
-                // A user can book an event only once, so hide the inputs.
-                bookingForm.querySelectorAll('.field, button').forEach(function (el) { el.remove(); });
-            } else {
-                result.className = 'alert alert-error';
-                result.textContent = data.error;
-                button.disabled = false;
-            }
-        } catch (error) {
-            result.className = 'alert alert-error';
-            result.textContent = 'Network error. Please try again.';
-            button.disabled = false;
+        // Check the fields first (function from validation.js).
+        if (!validateForm(bookingForm)) {
+            return;
         }
+
+        const result = document.getElementById('booking-result');
+
+        fetch('book.php', { method: 'POST', body: new FormData(bookingForm) })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(function (data) {
+                if (data.ok) {
+                    result.className = 'alert alert-success';
+                    result.textContent = data.message;
+                    document.getElementById('seats-left').textContent = data.seats_left;
+                    bookingForm.querySelector('button').remove(); // can only book once
+                } else {
+                    result.className = 'alert alert-error';
+                    result.textContent = data.error;
+                }
+            });
     });
 }
