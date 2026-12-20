@@ -1,83 +1,74 @@
 <?php
-// Small helper functions used on every page.
+// Small helper functions used by many pages.
 
-// Escape any value before printing it into HTML (prevents XSS).
-function e($value)
+// Regular expressions used to check form input (the same ones are in js/validation.js).
+const NAME_REGEX     = '/^[A-Za-z][A-Za-z .\'-]{1,99}$/';
+const EMAIL_REGEX    = '/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/';
+const PASSWORD_REGEX = '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/'; // 8+ chars, lower, upper, digit
+const PHONE_REGEX    = '/^\+?\d{10,15}$/';
+
+// Make text safe to print in HTML (stops <script> tags from running).
+function e($text)
 {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars($text ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-function redirect($path)
+// Send the browser to another page.
+function go_to($page)
 {
-    header('Location: ' . $path);
+    header("Location: $page");
     exit;
 }
 
-// --- CSRF protection: every form/AJAX POST must send this token back. ---
-function csrf_token()
+// Save a message to show on the next page, e.g. "Event saved".
+function set_message($text, $type = 'success')
 {
-    if (empty($_SESSION['csrf_token'])) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    }
-    return $_SESSION['csrf_token'];
+    $_SESSION['message'] = $text;
+    $_SESSION['message_type'] = $type;
 }
 
-function csrf_valid()
+// Print the saved message once, then forget it.
+function show_message()
 {
-    // Forms send it as a hidden field, fetch() sends it as a header.
-    $sent = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-    return is_string($sent) && hash_equals(csrf_token(), $sent);
-}
-
-// --- One-time messages shown on the next page ("Event saved", ...). ---
-function flash($message, $type = 'success')
-{
-    $_SESSION['flash'] = ['message' => $message, 'type' => $type];
-}
-
-function show_flash()
-{
-    if (!empty($_SESSION['flash'])) {
-        $f = $_SESSION['flash'];
-        unset($_SESSION['flash']);
-        echo '<p class="alert alert-' . e($f['type']) . '">' . e($f['message']) . '</p>';
+    if (isset($_SESSION['message'])) {
+        echo '<p class="alert alert-' . e($_SESSION['message_type']) . '">' . e($_SESSION['message']) . '</p>';
+        unset($_SESSION['message'], $_SESSION['message_type']);
     }
 }
 
-// Send a JSON answer to a fetch() request and stop.
-function json_response($data, $status = 200)
+// Answer a JavaScript fetch() request with JSON and stop.
+function send_json($data)
 {
-    http_response_code($status);
-    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Type: application/json');
     echo json_encode($data);
     exit;
 }
 
-// --- Server-side validation rules (same regexes as js/validation.js). ---
-const RE_NAME     = '/^[A-Za-z][A-Za-z .\'-]{1,99}$/';
-const RE_EMAIL    = '/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/';
-const RE_PASSWORD = '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/';
-const RE_PHONE    = '/^\+?\d{10,15}$/';
-
-// Free seats left for an event = capacity - seats already booked.
-function seats_left($eventId)
+// How many seats are still free for an event.
+function seats_left($pdo, $eventId)
 {
-    $stmt = db()->prepare(
-        'SELECT e.capacity - COALESCE(SUM(b.seats), 0) AS seats_left
-         FROM events e LEFT JOIN bookings b ON b.event_id = e.id
-         WHERE e.id = ? GROUP BY e.id'
-    );
+    $stmt = $pdo->prepare('SELECT capacity FROM events WHERE id = ?');
     $stmt->execute([$eventId]);
-    $row = $stmt->fetch();
-    return $row ? (int) $row['seats_left'] : 0;
+    $capacity = (int) $stmt->fetchColumn();
+
+    $stmt = $pdo->prepare('SELECT SUM(seats) FROM bookings WHERE event_id = ?');
+    $stmt->execute([$eventId]);
+    $booked = (int) $stmt->fetchColumn();
+
+    return $capacity - $booked;
 }
 
-function format_date($datetime)
+// "2027-02-14 09:00:00"  ->  "Sun, 14 Feb 2027 at 9:00 AM"
+function nice_date($date)
 {
-    return date('D, d M Y \a\t g:i A', strtotime($datetime));
+    return date('D, d M Y \a\t g:i A', strtotime($date));
 }
 
-function format_price($price)
+// 0 -> "Free", 15 -> "Rs. 15.00"
+function nice_price($price)
 {
-    return $price > 0 ? 'Rs. ' . number_format($price, 2) : 'Free';
+    if ($price == 0) {
+        return 'Free';
+    }
+    return 'Rs. ' . number_format($price, 2);
 }

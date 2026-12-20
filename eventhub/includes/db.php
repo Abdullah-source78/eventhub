@@ -1,18 +1,15 @@
 <?php
-// Creates one shared PDO connection to MySQL.
-require_once __DIR__ . '/config.php';
+// Connect to the MySQL database using PDO.
+// The default settings work with XAMPP (user "root" with no password).
+// getenv() lets a server (or Docker) give different settings.
 
-function db()
-{
-    static $pdo = null; // reuse the same connection during one request
+$host     = getenv('DB_HOST') ?: 'localhost';
+$dbname   = getenv('DB_NAME') ?: 'eventhub';
+$username = getenv('DB_USER') ?: 'root';
+$password = getenv('DB_PASS') ?: '';
 
-    if ($pdo === null) {
-        $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
-        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION, // throw on SQL errors
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,       // rows as arrays
-            PDO::ATTR_EMULATE_PREPARES   => false,                  // real prepared statements
-        ]);
-    }
-    return $pdo;
-}
+$pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
+
+// Show SQL errors as exceptions, and return rows as arrays like $row['title'].
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);

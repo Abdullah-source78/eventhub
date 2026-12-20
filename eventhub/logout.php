@@ -1,10 +1,7 @@
 <?php
-// Logout: clear the session completely. Only accepts POST with a valid token.
-require_once __DIR__ . '/includes/auth.php';
+// Logout: forget the user and go back to the home page.
+require_once 'includes/auth.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_valid()) {
-    $_SESSION = [];
-    session_regenerate_id(true);
-    flash('You have been logged out.');
-}
-redirect('index.php');
+session_unset();
+set_message('You have been logged out.');
+go_to('index.php');

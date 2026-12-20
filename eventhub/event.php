@@ -1,33 +1,31 @@
 <?php
-// Event details + booking form. The form is sent with fetch() by js/booking.js.
-require_once __DIR__ . '/includes/auth.php';
+// Shows one event and its booking form. The form is sent by js/booking.js.
+require_once 'includes/auth.php';
 
-$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-$stmt = db()->prepare('SELECT * FROM events WHERE id = ?');
-$stmt->execute([$id ?: 0]);
+$id = (int) ($_GET['id'] ?? 0);
+
+$stmt = $pdo->prepare('SELECT * FROM events WHERE id = ?');
+$stmt->execute([$id]);
 $event = $stmt->fetch();
 
 if (!$event) {
-    http_response_code(404);
-    $pageTitle = 'Event not found';
-    require __DIR__ . '/includes/header.php';
-    echo '<h1>Event not found</h1><p><a href="index.php">Back to events</a></p>';
-    require __DIR__ . '/includes/footer.php';
-    exit;
+    set_message('Event not found.', 'error');
+    go_to('index.php');
 }
 
-// Has the logged-in user already booked this event?
-$existing = null;
+// Did the logged-in user already book this event?
+$myBooking = false;
 if (is_logged_in()) {
-    $stmt = db()->prepare('SELECT id, seats FROM bookings WHERE user_id = ? AND event_id = ?');
-    $stmt->execute([$_SESSION['user_id'], $event['id']]);
-    $existing = $stmt->fetch();
+    $stmt = $pdo->prepare('SELECT seats FROM bookings WHERE user_id = ? AND event_id = ?');
+    $stmt->execute([$_SESSION['user_id'], $id]);
+    $myBooking = $stmt->fetch();
 }
 
-$left = seats_left($event['id']);
+$seatsLeft = seats_left($pdo, $id);
+
 $pageTitle = $event['title'];
-$scripts = ['booking.js'];
-require __DIR__ . '/includes/header.php';
+$pageScript = 'booking.js';
+require 'includes/header.php';
 ?>
 <article class="event-detail">
     <div class="event-media">
@@ -37,33 +35,33 @@ require __DIR__ . '/includes/header.php';
             <div class="placeholder-img"><?= e($event['category']) ?></div>
         <?php endif; ?>
     </div>
+
     <div class="event-info">
         <span class="tag"><?= e($event['category']) ?></span>
         <h1><?= e($event['title']) ?></h1>
         <ul class="meta-list">
-            <li><strong>When:</strong> <time datetime="<?= e($event['event_date']) ?>"><?= e(format_date($event['event_date'])) ?></time></li>
+            <li><strong>When:</strong> <?= nice_date($event['event_date']) ?></li>
             <li><strong>Where:</strong> <?= e($event['venue']) ?></li>
-            <li><strong>Price:</strong> <?= e(format_price($event['price'])) ?> per seat</li>
-            <li><strong>Seats left:</strong> <span id="seats-left"><?= $left ?></span> of <?= (int) $event['capacity'] ?></li>
+            <li><strong>Price:</strong> <?= nice_price($event['price']) ?> per seat</li>
+            <li><strong>Seats left:</strong> <span id="seats-left"><?= $seatsLeft ?></span> of <?= $event['capacity'] ?></li>
         </ul>
         <p><?= nl2br(e($event['description'])) ?></p>
 
         <section class="booking-box">
             <h2>Book seats</h2>
             <?php if (!is_logged_in()): ?>
-                <p><a href="login.php">Log in</a> or <a href="register.php">create an account</a> to book.</p>
-            <?php elseif ($existing): ?>
-                <p class="alert alert-success">You have booked <?= (int) $existing['seats'] ?> seat(s).
-                    Change or cancel it in <a href="my_bookings.php">My Bookings</a>.</p>
-            <?php elseif ($left <= 0): ?>
+                <p><a href="login.php">Log in</a> or <a href="register.php">sign up</a> to book.</p>
+            <?php elseif ($myBooking): ?>
+                <p class="alert alert-success">You booked <?= $myBooking['seats'] ?> seat(s).
+                    Change it in <a href="my_bookings.php">My Bookings</a>.</p>
+            <?php elseif ($seatsLeft <= 0): ?>
                 <p class="alert alert-error">Sorry, this event is sold out.</p>
             <?php else: ?>
-                <form id="booking-form" class="form" action="api/book.php" method="post" novalidate data-validate>
-                    <input type="hidden" name="event_id" value="<?= (int) $event['id'] ?>">
+                <form id="booking-form" class="form" novalidate>
+                    <input type="hidden" name="event_id" value="<?= $event['id'] ?>">
                     <div class="field">
-                        <label for="seats">Number of seats</label>
-                        <input type="number" id="seats" name="seats" min="1" max="<?= min(10, $left) ?>" value="1"
-                               data-rule="seats" data-max="<?= min(10, $left) ?>">
+                        <label for="seats">Number of seats (1-10)</label>
+                        <input type="number" id="seats" name="seats" min="1" max="10" value="1" data-rule="seats">
                         <small class="error-msg"></small>
                     </div>
                     <div class="field">
@@ -72,10 +70,10 @@ require __DIR__ . '/includes/header.php';
                         <small class="error-msg"></small>
                     </div>
                     <button type="submit" class="btn">Book now</button>
-                    <p id="booking-result" aria-live="polite"></p>
+                    <p id="booking-result"></p>
                 </form>
             <?php endif; ?>
         </section>
     </div>
 </article>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require 'includes/footer.php'; ?>

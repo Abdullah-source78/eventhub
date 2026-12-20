@@ -1,47 +1,49 @@
 <?php
-// READ (bookings): the logged-in user's bookings.
-// Update and Cancel buttons are handled by js/bookings.js with fetch().
-require_once __DIR__ . '/includes/auth.php';
+// READ bookings: shows the logged-in user's bookings.
+// The Update and Cancel buttons are handled by js/bookings.js.
+require_once 'includes/auth.php';
 require_login();
 
-$stmt = db()->prepare(
-    'SELECT b.id, b.seats, b.phone, b.created_at, e.id AS event_id, e.title, e.event_date, e.venue
-     FROM bookings b JOIN events e ON e.id = b.event_id
-     WHERE b.user_id = ?
-     ORDER BY e.event_date'
+$stmt = $pdo->prepare(
+    'SELECT bookings.id, bookings.seats, bookings.phone,
+            events.id AS event_id, events.title, events.event_date, events.venue
+     FROM bookings
+     JOIN events ON events.id = bookings.event_id
+     WHERE bookings.user_id = ?
+     ORDER BY events.event_date'
 );
 $stmt->execute([$_SESSION['user_id']]);
 $bookings = $stmt->fetchAll();
 
 $pageTitle = 'My Bookings';
-$scripts = ['bookings.js'];
-require __DIR__ . '/includes/header.php';
+$pageScript = 'bookings.js';
+require 'includes/header.php';
 ?>
 <h1>My bookings</h1>
-<p id="bookings-msg" aria-live="polite"></p>
+<p id="bookings-msg"></p>
 
-<?php if (!$bookings): ?>
+<?php if (count($bookings) === 0): ?>
     <p class="muted">You have no bookings yet. <a href="index.php">Browse events</a>.</p>
 <?php else: ?>
     <div class="table-wrap">
-        <table class="table" id="bookings-table">
+        <table class="table">
             <thead>
                 <tr><th>Event</th><th>Date</th><th>Venue</th><th>Phone</th><th>Seats</th><th>Actions</th></tr>
             </thead>
             <tbody>
-            <?php foreach ($bookings as $b): ?>
-                <tr data-id="<?= (int) $b['id'] ?>">
-                    <td><a href="event.php?id=<?= (int) $b['event_id'] ?>"><?= e($b['title']) ?></a></td>
-                    <td><?= e(format_date($b['event_date'])) ?></td>
-                    <td><?= e($b['venue']) ?></td>
-                    <td><?= e($b['phone']) ?></td>
+            <?php foreach ($bookings as $booking): ?>
+                <tr id="booking-<?= $booking['id'] ?>">
+                    <td><a href="event.php?id=<?= $booking['event_id'] ?>"><?= e($booking['title']) ?></a></td>
+                    <td><?= nice_date($booking['event_date']) ?></td>
+                    <td><?= e($booking['venue']) ?></td>
+                    <td><?= e($booking['phone']) ?></td>
                     <td>
-                        <label class="visually-hidden" for="seats-<?= (int) $b['id'] ?>">Seats</label>
-                        <input class="seats-input" type="number" id="seats-<?= (int) $b['id'] ?>" min="1" max="10" value="<?= (int) $b['seats'] ?>">
+                        <label class="visually-hidden" for="seats-<?= $booking['id'] ?>">Seats</label>
+                        <input class="seats-input" type="number" id="seats-<?= $booking['id'] ?>" min="1" max="10" value="<?= $booking['seats'] ?>">
                     </td>
                     <td class="actions">
-                        <button type="button" class="btn btn-small js-update">Update</button>
-                        <button type="button" class="btn btn-small btn-danger js-cancel">Cancel</button>
+                        <button type="button" class="btn btn-small update-btn" data-id="<?= $booking['id'] ?>">Update</button>
+                        <button type="button" class="btn btn-small btn-danger cancel-btn" data-id="<?= $booking['id'] ?>">Cancel</button>
                     </td>
                 </tr>
             <?php endforeach; ?>
@@ -49,4 +51,4 @@ require __DIR__ . '/includes/header.php';
         </table>
     </div>
 <?php endif; ?>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require 'includes/footer.php'; ?>

@@ -1,14 +1,14 @@
 <?php
-// Home page: welcome banner with audio, then a live-searchable list of events.
-// The event cards are loaded by js/events.js from api/events.php (no page reload).
-require_once __DIR__ . '/includes/auth.php';
+// Home page: welcome banner with audio + list of events.
+// The event cards are loaded by js/events.js from search_events.php (no page reload).
+require_once 'includes/auth.php';
 
-// Category list for the filter drop-down.
-$categories = db()->query('SELECT DISTINCT category FROM events ORDER BY category')->fetchAll(PDO::FETCH_COLUMN);
+// Categories for the drop-down filter.
+$categories = $pdo->query('SELECT DISTINCT category FROM events ORDER BY category')->fetchAll(PDO::FETCH_COLUMN);
 
 $pageTitle = 'Upcoming Events';
-$scripts = ['events.js'];
-require __DIR__ . '/includes/header.php';
+$pageScript = 'events.js';
+require 'includes/header.php';
 ?>
 <section class="hero">
     <div class="hero-text">
@@ -17,7 +17,7 @@ require __DIR__ . '/includes/header.php';
     </div>
     <figure class="hero-audio">
         <figcaption>Play our welcome jingle</figcaption>
-        <!-- HTML5 multimedia: native audio player -->
+        <!-- HTML5 multimedia: built-in audio player -->
         <audio controls preload="metadata">
             <source src="assets/media/welcome.wav" type="audio/wav">
             Your browser does not support the audio element.
@@ -25,22 +25,22 @@ require __DIR__ . '/includes/header.php';
     </figure>
 </section>
 
-<section aria-labelledby="events-heading">
+<section>
     <div class="section-head">
-        <h2 id="events-heading">Upcoming events</h2>
-        <form class="filters" id="filter-form" role="search">
+        <h2>Upcoming events</h2>
+        <form class="filters" id="filter-form">
             <label for="search" class="visually-hidden">Search events</label>
-            <input type="search" id="search" name="q" placeholder="Search by title or venue...">
+            <input type="search" id="search" placeholder="Search by title or venue...">
             <label for="category" class="visually-hidden">Category</label>
-            <select id="category" name="category">
+            <select id="category">
                 <option value="">All categories</option>
-                <?php foreach ($categories as $cat): ?>
-                    <option value="<?= e($cat) ?>"><?= e($cat) ?></option>
+                <?php foreach ($categories as $category): ?>
+                    <option value="<?= e($category) ?>"><?= e($category) ?></option>
                 <?php endforeach; ?>
             </select>
         </form>
     </div>
-    <p id="events-status" class="muted" aria-live="polite">Loading events...</p>
+    <p id="events-status" class="muted">Loading events...</p>
     <div id="events-grid" class="card-grid"></div>
 </section>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require 'includes/footer.php'; ?>
