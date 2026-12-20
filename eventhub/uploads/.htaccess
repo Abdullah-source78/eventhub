@@ -1,0 +1,10 @@
+# Uploaded files are only images: never run or serve scripts from this folder.
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+<FilesMatch "\.(php|phtml|phar|pht)$">
+    Require all denied
+</FilesMatch>
